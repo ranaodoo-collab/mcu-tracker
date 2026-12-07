@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCU Post-Endgame Watch Tracker (2019–2027)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            marvel: {
+              red: '#E62429',
+              redDark: '#B81D22',
+              gold: '#F5C518',
+              slate: '#0B0F17',
+              card: '#131926',
+              border: '#1E293B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars & smooth transitions */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-marvel-slate text-slate-100 font-sans antialiased min-h-screen selection:bg-marvel-red selection:text-white">
+
+  <!-- Toast Notification Container (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Confirmation / Import Modal (Replaces confirm()/prompt()) -->
+  <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-marvel-card border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="modal-title" class="text-lg font-bold text-white">Confirm Action</h3>
+        <button id="modal-close-x" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="modal-message" class="text-sm text-slate-300 mb-4 leading-relaxed"></p>
+      <textarea id="modal-textarea" rows="5" placeholder="Paste your exported JSON backup here..." class="hidden w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-marvel-red mb-4"></textarea>
+      <div class="flex justify-end gap-3">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Cancel</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl text-sm font-semibold bg-marvel-red hover:bg-marvel-redDark text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Hero Progress Header -->
+  <header class="border-b border-slate-800/80 bg-gradient-to-b from-slate-900/95 to-marvel-slate sticky top-0 z-30 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand & Title -->
+        <div class="flex items-center gap-3.5">
+          <div class="bg-marvel-red text-white font-black tracking-tighter text-xl px-3 py-1.5 rounded-lg shadow-lg shadow-marvel-red/25 select-none">
+            MCU
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Post-Endgame Watch Tracker</h1>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                Road to Doomsday
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Complete Multiverse Saga checklist (July 2019 – Dec 2026) &amp; upcoming Phase 6 slate
+            </p>
+          </div>
+        </div>
+
+        <!-- Backup / Utility Actions -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-400"></i>
+            Import
+          </button>
+          <button onclick="exportProgress()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400"></i>
+            Export JSON
+          </button>
+          <button onclick="confirmReset()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-red-950/50 hover:bg-red-900/60 text-red-300 border border-red-800/50 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Progress Dashboard Cards -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Main Progress Card -->
+      <div class="lg:col-span-7 bg-marvel-card border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Released MCU Completion</span>
+            <div class="flex items-baseline gap-3 mt-1">
+              <span id="stat-percentage" class="text-4xl sm:text-5xl font-black text-white">0%</span>
+              <span id="stat-fraction" class="text-sm font-medium text-slate-400">0 of 43 released watched</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-xl">
+              <div class="text-xs text-slate-400">Watched</div>
+              <div id="stat-watched" class="text-lg font-bold text-emerald-400">0</div>
+            </div>
+            <div class="text-right bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-xl">
+              <div class="text-xs text-slate-400">Remaining</div>
+              <div id="stat-remaining" class="text-lg font-bold text-amber-400">43</div>
+            </div>
+            <div class="text-right bg-slate-900/90 border border-slate-800 px-3.5 py-2 rounded-xl">
+              <div class="text-xs text-slate-400">Upcoming</div>
+              <div id="stat-upcoming" class="text-lg font-bold text-purple-400">4</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div>
+          <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800 p-0.5">
+            <div id="main-progress-bar" class="h-full rounded-full bg-gradient-to-r from-marvel-red via-rose-500 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between items-center text-xs text-slate-400 mt-2.5">
+            <span id="status-message">Check off titles below to track your Multiverse Saga readiness.</span>
+            <span class="text-slate-500">Auto-saved locally</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format Breakdown Card -->
+      <div class="lg:col-span-5 bg-marvel-card border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Breakdown by Format (Released)</span>
+          <span class="text-xs text-slate-500">Excludes unreleased</span>
+        </div>
+        <div id="format-breakdown" class="grid grid-cols-2 gap-3">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls & Filters Bar -->
+    <section class="bg-marvel-card border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg">
+      <!-- Top Row: View Tabs & Search Input -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Status Tabs -->
+        <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar">
+          <button data-status="all" class="status-tab active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">
+            All (<span id="tab-count-all">0</span>)
+          </button>
+          <button data-status="remaining" class="status-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">
+            Remaining (<span id="tab-count-remaining">0</span>)
+          </button>
+          <button data-status="watched" class="status-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">
+            Watched (<span id="tab-count-watched">0</span>)
+          </button>
+          <button data-status="upcoming" class="status-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap">
+            Upcoming (<span id="tab-count-upcoming">0</span>)
+          </button>
+        </div>
+
+        <!-- Search & Essential Toggle -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 cursor-pointer hover:border-slate-700 transition select-none">
+            <input type="checkbox" id="essential-only-toggle" class="rounded accent-marvel-red w-4 h-4 cursor-pointer" />
+            <span class="text-xs font-medium text-amber-300 flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              Doomsday Essentials Only
+            </span>
+          </label>
+
+          <div class="relative flex-1 sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="search-input"
+              placeholder="Search title, hero, or plot..."
+              class="w-full bg-slate-900/90 border border-slate-800 focus:border-marvel-red rounded-xl pl-9 pr-8 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none transition"
+            />
+            <button id="clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Phase & Format Pills -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+        <!-- Phase Filter -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+          <span class="text-xs font-semibold text-slate-500 mr-1 uppercase tracking-wider">Phase:</span>
+          <button data-phase="all" class="phase-pill active px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">All</button>
+          <button data-phase="Phase 3 Epilogue" class="phase-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Phase 3 Epilogue</button>
+          <button data-phase="Phase 4" class="phase-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Phase 4</button>
+          <button data-phase="Phase 5" class="phase-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Phase 5</button>
+          <button data-phase="Phase 6" class="phase-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Phase 6</button>
+        </div>
+
+        <!-- Format Filter -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span class="text-xs font-semibold text-slate-500 mr-1 uppercase tracking-wider">Format:</span>
+          <button data-type="all" class="type-pill active px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">All</button>
+          <button data-type="Movie" class="type-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Movies</button>
+          <button data-type="Live-Action Series" class="type-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Live-Action Series</button>
+          <button data-type="Animated Series" class="type-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Animated</button>
+          <button data-type="Special" class="type-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">Specials</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Header & Quick Bulk Phase Actions -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+      <p id="results-summary" class="text-xs sm:text-sm text-slate-400 font-medium">
+        Showing 47 projects
+      </p>
+      <div class="flex items-center gap-2">
+        <button onclick="markFilteredWatched(true)" class="text-xs font-medium text-emerald-400 hover:text-emerald-300 bg-emerald-950/40 hover:bg-emerald-950/70 border border-emerald-800/50 px-3 py-1.5 rounded-lg transition">
+          Mark Visible as Watched
+        </button>
+        <button onclick="markFilteredWatched(false)" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 px-3 py-1.5 rounded-lg transition">
+          Unmark Visible
+        </button>
+      </div>
+    </div>
+
+    <!-- Project List Grid -->
+    <section id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <!-- Cards injected dynamically -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden bg-marvel-card border border-slate-800 rounded-2xl p-12 text-center">
+      <div class="w-12 h-12 rounded-full bg-slate-800/80 text-slate-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="film" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-bold text-white mb-1">No matching Marvel projects found</h3>
+      <p class="text-sm text-slate-400 max-w-md mx-auto mb-4">
+        Try clearing your search query or resetting your phase, format, or watch status filters.
+      </p>
+      <button onclick="resetFilters()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-marvel-red hover:bg-marvel-redDark text-white transition">
+        Clear All Filters
+      </button>
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 mt-12 py-6 text-center text-xs text-slate-500">
+    <p>MCU Post-Endgame Watch Tracker • Updated through December 2026 • Progress stored locally in your browser</p>
+  </footer>
+
+  <script>
+    /**
+     * Complete dataset of MCU movies, series, animated shows, and specials
+     * released after Avengers: Endgame (April 2019) through December 2026,
+     * plus confirmed upcoming Phase 6 tentpoles.
+     */
+    const MCU_PROJECTS = [
+      // PHASE 3 EPILOGUE
+      {
+        id: "spider-man-far-from-home",
+        title: "Spider-Man: Far From Home",
+        releaseDate: "Jul 2, 2019",
+        phase: "Phase 3 Epilogue",
+        type: "Movie",
+        duration: "2h 9m",
+        upcoming: false,
+        essential: true,
+        tag: "Post-Endgame Epilogue",
+        synopsis: "Following Tony Stark's death, Peter Parker goes on a European school trip where Nick Fury recruits him to team up with Mysterio against elemental creatures—ending with Peter's secret identity exposed to the world."
+      },
+
+      // PHASE 4
+      {
+        id: "wandavision",
+        title: "WandaVision",
+        releaseDate: "Jan 15, 2021",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "Scarlet Witch & Vision Setup",
+        synopsis: "Grief-stricken Wanda Maximoff traps the town of Westview inside a sitcom-themed Hex reality with a recreated Vision, unlocking her Chaos Magic as the Scarlet Witch and introducing Monica Rambeau and Agatha Harkness."
+      },
+      {
+        id: "falcon-winter-soldier",
+        title: "The Falcon and the Winter Soldier",
+        releaseDate: "Mar 19, 2021",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "New Captain America & U.S. Agent",
+        synopsis: "Sam Wilson and Bucky Barnes confront the global Flag Smashers movement and grapple with the legacy of Steve Rogers' shield, leading Sam to officially become the new Captain America while John Walker becomes U.S. Agent."
+      },
+      {
+        id: "loki-s1",
+        title: "Loki (Season 1)",
+        releaseDate: "Jun 9, 2021",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "Multiverse Origin",
+        synopsis: "A 2012 variant of Loki is captured by the Time Variance Authority (TVA). Alongside Mobius and Sylvie, he discovers He Who Remains at the End of Time—whose death shatters the Sacred Timeline into the Multiverse."
+      },
+      {
+        id: "black-widow",
+        title: "Black Widow",
+        releaseDate: "Jul 9, 2021",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 14m",
+        upcoming: false,
+        essential: true,
+        tag: "Thunderbolts* Setup",
+        synopsis: "Set between Civil War and Infinity War, Natasha Romanoff reunites with her surrogate Russian spy family—Yelena Belova, Red Guardian, and Melina—to dismantle General Dreykov's brainwashing Red Room program."
+      },
+      {
+        id: "what-if-s1",
+        title: "What If...? (Season 1)",
+        releaseDate: "Aug 11, 2021",
+        phase: "Phase 4",
+        type: "Animated Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Multiverse Anthology",
+        synopsis: "The Watcher observes alternate timelines—including Captain Carter, Star-Lord T'Challa, and Strange Supreme—before assembling the Guardians of the Multiverse to stop an Infinity Stone-powered Ultron."
+      },
+      {
+        id: "shang-chi",
+        title: "Shang-Chi and the Legend of the Ten Rings",
+        releaseDate: "Sep 3, 2021",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 12m",
+        upcoming: false,
+        essential: true,
+        tag: "Ten Rings Beacon",
+        synopsis: "Martial arts master Shang-Chi confronts his past when his immortal father Wenwu, leader of the Ten Rings organization, seeks to breach the mystical village of Ta Lo. Ends with the rings transmitting a mysterious signal."
+      },
+      {
+        id: "eternals",
+        title: "Eternals",
+        releaseDate: "Nov 5, 2021",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 36m",
+        upcoming: false,
+        essential: true,
+        tag: "Celestial Tiamut Island",
+        synopsis: "Immortal alien beings created by the Celestials reunite after thousands of years to protect humanity from Deviants, ultimately halting the Emergence of Tiamut—leaving a massive Celestial statue in the Indian Ocean."
+      },
+      {
+        id: "hawkeye",
+        title: "Hawkeye",
+        releaseDate: "Nov 24, 2021",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Young Avengers & Kingpin",
+        synopsis: "During Christmas in New York, Clint Barton teams up with young archer Kate Bishop to clean up loose ends from his Ronin past, crossing paths with Yelena Belova, Maya Lopez, and Wilson Fisk (Kingpin)."
+      },
+      {
+        id: "spider-man-no-way-home",
+        title: "Spider-Man: No Way Home",
+        releaseDate: "Dec 17, 2021",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 28m",
+        upcoming: false,
+        essential: true,
+        tag: "Essential Multiverse Event",
+        synopsis: "Doctor Strange's botched spell rips open the Multiverse, pulling in villains and alternate Spider-Men (Tobey Maguire & Andrew Garfield). To save reality, Peter chooses to make the entire world forget who he is."
+      },
+      {
+        id: "moon-knight",
+        title: "Moon Knight",
+        releaseDate: "Mar 30, 2022",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Supernatural / Standalone",
+        synopsis: "Mild-mannered museum gift-shop employee Steven Grant discovers he shares a body with mercenary Marc Spector, serving as the avatar of the Egyptian moon god Khonshu to stop zealot Arthur Harrow."
+      },
+      {
+        id: "doctor-strange-mom",
+        title: "Doctor Strange in the Multiverse of Madness",
+        releaseDate: "May 6, 2022",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 6m",
+        upcoming: false,
+        essential: true,
+        tag: "Incursions & Illuminati",
+        synopsis: "Doctor Strange protects dimension-hopping teen America Chavez from a Darkhold-corrupted Scarlet Witch, introducing Earth-838's Illuminati, Incursions, and Clea recruiting Strange to fix a reality tear."
+      },
+      {
+        id: "ms-marvel",
+        title: "Ms. Marvel",
+        releaseDate: "Jun 8, 2022",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Quantum Bands & Mutants",
+        synopsis: "Jersey City teenager and Avengers superfan Kamala Khan unlocks cosmic hard-light powers through a family bangle, discovering her Djinn heritage and a genetic mutation before swapping places with Carol Danvers."
+      },
+      {
+        id: "thor-love-and-thunder",
+        title: "Thor: Love and Thunder",
+        releaseDate: "Jul 8, 2022",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "1h 59m",
+        upcoming: false,
+        essential: false,
+        tag: "Cosmic Adventure",
+        synopsis: "Thor reunites with ex-girlfriend Jane Foster—now wielding a reforged Mjolnir as the Mighty Thor—to stop Gorr the God Butcher from reaching Eternity, leaving Thor as adoptive father to Gorr's daughter, Love."
+      },
+      {
+        id: "she-hulk",
+        title: "She-Hulk: Attorney at Law",
+        releaseDate: "Aug 18, 2022",
+        phase: "Phase 4",
+        type: "Live-Action Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Legal Comedy & Hulk's Son",
+        synopsis: "Attorney Jennifer Walters gains Hulk powers after a blood cross-contamination with Bruce Banner, balancing superhuman legal cases, a team-up with Daredevil, and meeting Bruce's Sakaaran son, Skaar."
+      },
+      {
+        id: "werewolf-by-night",
+        title: "Werewolf by Night",
+        releaseDate: "Oct 7, 2022",
+        phase: "Phase 4",
+        type: "Special",
+        duration: "53m",
+        upcoming: false,
+        essential: false,
+        tag: "Monster Horror Special",
+        synopsis: "A stylish black-and-white homage to classic horror films following monster hunter Jack Russell—secretly a werewolf—and Elsa Bloodstone competing for the powerful Bloodstone relic alongside Man-Thing."
+      },
+      {
+        id: "black-panther-wakanda-forever",
+        title: "Black Panther: Wakanda Forever",
+        releaseDate: "Nov 11, 2022",
+        phase: "Phase 4",
+        type: "Movie",
+        duration: "2h 41m",
+        upcoming: false,
+        essential: true,
+        tag: "Wakanda, Namor & Ironheart",
+        synopsis: "Mourning King T'Challa, Queen Ramonda and Shuri defend Wakanda from Namor and the underwater nation of Talokan over vibranium, introducing Riri Williams and crowning Shuri as the new Black Panther."
+      },
+      {
+        id: "gotg-holiday-special",
+        title: "The Guardians of the Galaxy Holiday Special",
+        releaseDate: "Nov 25, 2022",
+        phase: "Phase 4",
+        type: "Special",
+        duration: "42m",
+        upcoming: false,
+        essential: false,
+        tag: "Guardians Epilogue Setup",
+        synopsis: "Mantis and Drax travel to Earth to kidnap actor Kevin Bacon as a Christmas gift to cheer up a depressed Peter Quill on Knowhere, revealing that Mantis is actually Peter's half-sister."
+      },
+
+      // PHASE 5
+      {
+        id: "ant-man-quantumania",
+        title: "Ant-Man and the Wasp: Quantumania",
+        releaseDate: "Feb 17, 2023",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "2h 4m",
+        upcoming: false,
+        essential: true,
+        tag: "Quantum Realm & Council of Kangs",
+        synopsis: "Scott Lang, Hope van Dyne, and Cassie are pulled into the subatomic Quantum Realm, clashing with exiled warlord Kang the Conqueror and triggering the Multiversal Council of Kangs."
+      },
+      {
+        id: "gotg-vol-3",
+        title: "Guardians of the Galaxy Vol. 3",
+        releaseDate: "May 5, 2023",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "2h 30m",
+        upcoming: false,
+        essential: false,
+        tag: "Original Guardians Finale",
+        synopsis: "The Guardians embark on a mission to save Rocket's life from his sadistic creator, the High Evolutionary, concluding the original team's story as Rocket takes command of a new Guardians roster."
+      },
+      {
+        id: "secret-invasion",
+        title: "Secret Invasion",
+        releaseDate: "Jun 21, 2023",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Skrull Conspiracy",
+        synopsis: "Nick Fury returns to Earth to thwart a faction of rebel shape-shifting Skrulls led by Gravik who have infiltrated world governments, leaving G'iah imbued with Harvest DNA and Earth hostile to aliens."
+      },
+      {
+        id: "loki-s2",
+        title: "Loki (Season 2)",
+        releaseDate: "Oct 5, 2023",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "Crucial for Avengers: Doomsday",
+        synopsis: "Suffering from 'time-slipping' as the TVA's Temporal Loom overloads, Loki masters time manipulation and sacrifices his freedom to sit at the End of Time—becoming the God of Stories holding the Multiverse tree together."
+      },
+      {
+        id: "the-marvels",
+        title: "The Marvels",
+        releaseDate: "Nov 10, 2023",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "1h 45m",
+        upcoming: false,
+        essential: true,
+        tag: "X-Men Universe Breach",
+        synopsis: "Carol Danvers, Monica Rambeau, and Kamala Khan find their light-based powers entangled while fighting Kree leader Dar-Benn—ending with Monica trapped in a parallel universe alongside Beast and Binary."
+      },
+      {
+        id: "what-if-s2",
+        title: "What If...? (Season 2)",
+        releaseDate: "Dec 22, 2023",
+        phase: "Phase 5",
+        type: "Animated Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Multiverse Anthology",
+        synopsis: "The Watcher explores new realities—including Nebula joining the Nova Corps, 1602 Avengers, and original Mohawk hero Kahhori—before Captain Carter and Kahhori stop a universe-collapsing Strange Supreme."
+      },
+      {
+        id: "echo",
+        title: "Echo",
+        releaseDate: "Jan 9, 2024",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "5 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Street-Level / Kingpin",
+        synopsis: "Maya Lopez returns to her Choctaw hometown in Oklahoma after shooting Wilson Fisk, embracing her ancestral powers and healing Fisk's childhood trauma—prompting him to eye a New York mayoral run."
+      },
+      {
+        id: "x-men-97-s1",
+        title: "X-Men '97 (Season 1)",
+        releaseDate: "Mar 20, 2024",
+        phase: "Phase 5",
+        type: "Animated Series",
+        duration: "10 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Marvel Animation Revival",
+        synopsis: "Continuing the classic 1990s animated series, the X-Men face anti-mutant backlash and Bastion's Prime Sentinels after Professor X leaves Magneto in charge of the Xavier Institute."
+      },
+      {
+        id: "deadpool-and-wolverine",
+        title: "Deadpool & Wolverine",
+        releaseDate: "Jul 26, 2024",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "2h 8m",
+        upcoming: false,
+        essential: true,
+        tag: "Fox-Verse & The Void",
+        synopsis: "Wade Wilson teams up with a reluctant Wolverine variant to save Earth-10005 from TVA rogue Mr. Paradox, battling Cassandra Nova in the Void alongside legacy heroes like Blade, Elektra, Gambit, and X-23."
+      },
+      {
+        id: "agatha-all-along",
+        title: "Agatha All Along",
+        releaseDate: "Sep 18, 2024",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "Wiccan & Speed Setup",
+        synopsis: "Stripped of her magic, Agatha Harkness forms a ragtag coven to walk the Witches' Road with a mysterious teen—revealed to be Wanda's reincarnated son Billy Maximoff (Wiccan), who sets out to find his brother Tommy."
+      },
+      {
+        id: "what-if-s3",
+        title: "What If...? (Season 3)",
+        releaseDate: "Dec 22, 2024",
+        phase: "Phase 5",
+        type: "Animated Series",
+        duration: "8 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Animated Series Finale",
+        synopsis: "The final season features Red Guardian & Winter Soldier road-tripping, Hulk mech battles, and Storm wielding Mjolnir as the Watcher faces judgment from the Eminence for interfering in mortal destinies."
+      },
+      {
+        id: "friendly-neighborhood-spider-man-s1",
+        title: "Your Friendly Neighborhood Spider-Man (Season 1)",
+        releaseDate: "Jan 29, 2025",
+        phase: "Phase 5",
+        type: "Animated Series",
+        duration: "10 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Alternate Timeline Animation",
+        synopsis: "Set in an alternate timeline where Norman Osborn mentors Peter Parker instead of Tony Stark, following Peter's early high school days, homemade suits, and clashes with Scorpion and street villains."
+      },
+      {
+        id: "captain-america-brave-new-world",
+        title: "Captain America: Brave New World",
+        releaseDate: "Feb 14, 2025",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "1h 58m",
+        upcoming: false,
+        essential: true,
+        tag: "Adamantium & New Avengers",
+        synopsis: "Sam Wilson uncovers an international conspiracy orchestrated by Samuel Sterns (The Leader) surrounding the adamantium discovered on Celestial Island, culminating in a showdown with President Thaddeus Ross as Red Hulk."
+      },
+      {
+        id: "daredevil-born-again-s1",
+        title: "Daredevil: Born Again (Season 1)",
+        releaseDate: "Mar 4, 2025",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "9 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "NYC Street-Level Saga",
+        synopsis: "Matt Murdock hangs up his horns after a personal tragedy while Wilson Fisk becomes Mayor of New York City—forcing Daredevil back into action as Fisk wages an Anti-Vigilante Task Force crackdown."
+      },
+      {
+        id: "thunderbolts",
+        title: "Thunderbolts*",
+        releaseDate: "May 2, 2025",
+        phase: "Phase 5",
+        type: "Movie",
+        duration: "2h 7m",
+        upcoming: false,
+        essential: true,
+        tag: "The New Avengers",
+        synopsis: "Valentina Allegra de Fontaine's black-ops misfits—Yelena Belova, Bucky Barnes, Red Guardian, Ghost, and U.S. Agent—band together to save Bob Reynolds from his dark Void persona, emerging publicly as 'The New Avengers'."
+      },
+      {
+        id: "ironheart",
+        title: "Ironheart",
+        releaseDate: "Jul 2025",
+        phase: "Phase 5",
+        type: "Live-Action Series",
+        duration: "6 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Tech vs. Magic",
+        synopsis: "Returning to Chicago after Wakanda Forever, genius inventor Riri Williams upgrades her armored suit and collides with Parker Robbins (The Hood), pitting cutting-edge engineering against dark mysticism."
+      },
+
+      // PHASE 6 (RELEASED THROUGH DEC 2026)
+      {
+        id: "fantastic-four-first-steps",
+        title: "The Fantastic Four: First Steps",
+        releaseDate: "Jul 25, 2025",
+        phase: "Phase 6",
+        type: "Movie",
+        duration: "2h 10m",
+        upcoming: false,
+        essential: true,
+        tag: "Essential for Avengers: Doomsday",
+        synopsis: "Set in a retro-futuristic 1960s alternate Earth, Reed Richards, Sue Storm, Johnny Storm, and Ben Grimm defend their world from Galactus and the Silver Surfer—setting the stage for Doctor Doom's arrival."
+      },
+      {
+        id: "eyes-of-wakanda",
+        title: "Eyes of Wakanda",
+        releaseDate: "Aug 2025",
+        phase: "Phase 6",
+        type: "Animated Series",
+        duration: "4 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Wakandan History Anthology",
+        synopsis: "Animated anthology chronicling elite Wakandan Hatut Zeraze warriors across centuries as they travel the globe to retrieve stolen vibranium artifacts and safeguard Wakanda's secrecy."
+      },
+      {
+        id: "marvel-zombies-s1",
+        title: "Marvel Zombies (Season 1)",
+        releaseDate: "Sep 2025",
+        phase: "Phase 6",
+        type: "Animated Series",
+        duration: "4 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "TV-MA Animated Spin-off",
+        synopsis: "Spinning out of What If...?, a new generation of survivors—including Yelena Belova, Shang-Chi, Kamala Khan, and Blade—fights across a post-apocalyptic landscape overrun by superpowered zombies."
+      },
+      {
+        id: "wonder-man",
+        title: "Wonder Man",
+        releaseDate: "Jan 2026",
+        phase: "Phase 6",
+        type: "Live-Action Series",
+        duration: "8 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Hollywood Satire & Ionic Powers",
+        synopsis: "Struggling actor Simon Williams auditions for the lead role in a superhero film reboot alongside Trevor Slattery, unexpectedly developing ionic superpowers while navigating Hollywood's obsession with capes."
+      },
+      {
+        id: "daredevil-born-again-s2",
+        title: "Daredevil: Born Again (Season 2)",
+        releaseDate: "Mar–May 2026",
+        phase: "Phase 6",
+        type: "Live-Action Series",
+        duration: "8 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "NYC Resistance",
+        synopsis: "Under Mayor Fisk's martial law in New York, Matt Murdock rallies street-level allies—including Karen Page and Jessica Jones—to expose Fisk's corruption and dismantle his vigilante task force."
+      },
+      {
+        id: "punisher-one-last-kill",
+        title: "The Punisher: One Last Kill",
+        releaseDate: "May 2026",
+        phase: "Phase 6",
+        type: "Special",
+        duration: "55m",
+        upcoming: false,
+        essential: false,
+        tag: "Frank Castle Special",
+        synopsis: "Frank Castle embarks on a gritty, standalone vengeance mission in New York's criminal underworld following the events of Daredevil: Born Again, tying directly into his summer big-screen return."
+      },
+      {
+        id: "x-men-97-s2",
+        title: "X-Men '97 (Season 2)",
+        releaseDate: "Jul–Aug 2026",
+        phase: "Phase 6",
+        type: "Animated Series",
+        duration: "10 Episodes",
+        upcoming: false,
+        essential: false,
+        tag: "Apocalypse & Time-Lost X-Men",
+        synopsis: "Scattered across ancient Egypt and the dystopian future after Asteroid M's collapse, the X-Men battle En Sabah Nur (Apocalypse) and reunite to save mutantkind across time."
+      },
+      {
+        id: "spider-man-brand-new-day",
+        title: "Spider-Man: Brand New Day",
+        releaseDate: "Jul 31, 2026",
+        phase: "Phase 6",
+        type: "Movie",
+        duration: "2h 20m",
+        upcoming: false,
+        essential: true,
+        tag: "Essential Pre-Doomsday Movie",
+        synopsis: "Starting fresh in college with nobody remembering Peter Parker, Spider-Man teams up with The Punisher against street-level threats as Multiversal tremors begin rippling into Earth-616."
+      },
+      {
+        id: "visionquest",
+        title: "VisionQuest",
+        releaseDate: "Oct–Nov 2026",
+        phase: "Phase 6",
+        type: "Live-Action Series",
+        duration: "8 Episodes",
+        upcoming: false,
+        essential: true,
+        tag: "WandaVision Trilogy Finale",
+        synopsis: "White Vision journeys to recover his lost memories and humanity after absorbing Westview Vision's data, confronting Ultron's lingering artificial intelligence and bridging the gap to Avengers: Doomsday."
+      },
+
+      // UPCOMING PHASE 6
+      {
+        id: "avengers-doomsday",
+        title: "Avengers: Doomsday",
+        releaseDate: "Dec 18, 2026",
+        phase: "Phase 6",
+        type: "Movie",
+        duration: "Upcoming",
+        upcoming: true,
+        essential: true,
+        tag: "Releases in 11 Days",
+        synopsis: "The Avengers, New Avengers, Fantastic Four, and legacy X-Men collide across collapsing realities as Victor von Doom (Robert Downey Jr.) unleashes a Multiversal crisis threatening all existence."
+      },
+      {
+        id: "friendly-neighborhood-spider-man-s2",
+        title: "Your Friendly Neighborhood Spider-Man (Season 2)",
+        releaseDate: "Jan 13, 2027",
+        phase: "Phase 6",
+        type: "Animated Series",
+        duration: "Upcoming",
+        upcoming: true,
+        essential: false,
+        tag: "Upcoming Animation",
+        synopsis: "Continuing Peter Parker's alternate-universe sophomore heroics under Oscorp's shadow as Doctor Octopus and new symbiote threats emerge."
+      },
+      {
+        id: "daredevil-born-again-s3",
+        title: "Daredevil: Born Again (Season 3)",
+        releaseDate: "Mar 2027",
+        phase: "Phase 6",
+        type: "Live-Action Series",
+        duration: "Upcoming",
+        upcoming: true,
+        essential: false,
+        tag: "Upcoming Street-Level",
+        synopsis: "The next chapter of Matt Murdock's crusade in Hell's Kitchen as New York deals with the fallout of Mayor Fisk's reign and global upheaval."
+      },
+      {
+        id: "avengers-secret-wars",
+        title: "Avengers: Secret Wars",
+        releaseDate: "Dec 17, 2027",
+        phase: "Phase 6",
+        type: "Movie",
+        duration: "Upcoming",
+        upcoming: true,
+        essential: true,
+        tag: "Multiverse Saga Grand Finale",
+        synopsis: "The monumental conclusion to the Multiverse Saga on Battleworld, uniting heroes from across every Marvel cinematic era to rebuild reality."
+      }
+    ];
+
+    const STORAGE_KEY = "mcu_post_endgame_watched_v1";
+
+    // Application State
+    let state = {
+      watchedIds: new Set(),
+      statusFilter: "all",       // 'all' | 'remaining' | 'watched' | 'upcoming'
+      phaseFilter: "all",        // 'all' | 'Phase 3 Epilogue' | 'Phase 4' | 'Phase 5' | 'Phase 6'
+      typeFilter: "all",         // 'all' | 'Movie' | 'Live-Action Series' | 'Animated Series' | 'Special'
+      essentialOnly: false,
+      searchQuery: ""
+    };
+
+    // Load saved progress from localStorage
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            state.watchedIds = new Set(parsed);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load watch progress:", err);
+      }
+    }
+
+    // Save progress to localStorage
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.watchedIds]));
+      } catch (err) {
+        console.error("Failed to save watch progress:", err);
+      }
+    }
+
+    // Toggle watched status for a single project
+    function toggleWatched(id) {
+      const project = MCU_PROJECTS.find(p => p.id === id);
+      if (!project) return;
+      if (project.upcoming) {
+        showToast("This title hasn't released yet!", "info");
+        return;
+      }
+
+      if (state.watchedIds.has(id)) {
+        state.watchedIds.delete(id);
+        showToast(`Moved "${project.title}" to Remaining`, "neutral");
+      } else {
+        state.watchedIds.add(id);
+        showToast(`Marked "${project.title}" as Watched`, "success");
+      }
+      saveProgress();
+      render();
+    }
+
+    // Bulk mark/unmark currently filtered released projects
+    function markFilteredWatched(markAsWatched) {
+      const filtered = getFilteredProjects().filter(p => !p.upcoming);
+      if (filtered.length === 0) {
+        showToast("No released projects in current filter view.", "info");
+        return;
+      }
+      filtered.forEach(p => {
+        if (markAsWatched) {
+          state.watchedIds.add(p.id);
+        } else {
+          state.watchedIds.delete(p.id);
+        }
+      });
+      saveProgress();
+      render();
+      showToast(
+        markAsWatched
+          ? `Marked ${filtered.length} visible project(s) as Watched`
+          : `Unmarked ${filtered.length} visible project(s)`,
+        markAsWatched ? "success" : "neutral"
+      );
+    }
+
+    // Filter projects according to active state
+    function getFilteredProjects() {
+      return MCU_PROJECTS.filter(project => {
+        const isWatched = state.watchedIds.has(project.id);
+
+        // Status filter
+        if (state.statusFilter === "watched" && (!isWatched || project.upcoming)) return false;
+        if (state.statusFilter === "remaining" && (isWatched || project.upcoming)) return false;
+        if (state.statusFilter === "upcoming" && !project.upcoming) return false;
+
+        // Phase filter
+        if (state.phaseFilter !== "all" && project.phase !== state.phaseFilter) return false;
+
+        // Format filter
+        if (state.typeFilter !== "all" && project.type !== state.typeFilter) return false;
+
+        // Doomsday Essential filter
+        if (state.essentialOnly && !project.essential) return false;
+
+        // Search query
+        if (state.searchQuery.trim() !== "") {
+          const q = state.searchQuery.toLowerCase();
+          const haystack = `${project.title} ${project.synopsis} ${project.phase} ${project.type} ${project.tag}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    // Update top statistics and format breakdown
+    function updateDashboard() {
+      const released = MCU_PROJECTS.filter(p => !p.upcoming);
+      const upcoming = MCU_PROJECTS.filter(p => p.upcoming);
+      const watchedCount = released.filter(p => state.watchedIds.has(p.id)).length;
+      const remainingCount = released.length - watchedCount;
+      const pct = released.length > 0 ? Math.round((watchedCount / released.length) * 100) : 0;
+
+      document.getElementById("stat-percentage").textContent = `${pct}%`;
+      document.getElementById("stat-fraction").textContent = `${watchedCount} of ${released.length} released watched`;
+      document.getElementById("stat-watched").textContent = watchedCount;
+      document.getElementById("stat-remaining").textContent = remainingCount;
+      document.getElementById("stat-upcoming").textContent = upcoming.length;
+      document.getElementById("main-progress-bar").style.width = `${pct}%`;
+
+      // Dynamic motivational status message
+      const statusEl = document.getElementById("status-message");
+      if (pct === 100) {
+        statusEl.textContent = "100% Caught Up! You are completely ready for Avengers: Doomsday!";
+        statusEl.className = "text-emerald-400 font-semibold";
+      } else if (pct >= 75) {
+        statusEl.textContent = `Almost there! Only ${remainingCount} released title(s) left before Doomsday.`;
+        statusEl.className = "text-amber-300 font-medium";
+      } else if (watchedCount > 0) {
+        statusEl.textContent = `Great progress! ${remainingCount} released title(s) remaining in your queue.`;
+        statusEl.className = "text-slate-300";
+      } else {
+        statusEl.textContent = "Check off titles below to track your Multiverse Saga readiness.";
+        statusEl.className = "text-slate-400";
+      }
+
+      // Tab counters
+      document.getElementById("tab-count-all").textContent = MCU_PROJECTS.length;
+      document.getElementById("tab-count-remaining").textContent = remainingCount;
+      document.getElementById("tab-count-watched").textContent = watchedCount;
+      document.getElementById("tab-count-upcoming").textContent = upcoming.length;
+
+      // Format Breakdown Cards
+      const formats = [
+        { label: "Movies", type: "Movie", icon: "clapperboard", color: "text-rose-400" },
+        { label: "Live-Action", type: "Live-Action Series", icon: "tv", color: "text-sky-400" },
+        { label: "Animated", type: "Animated Series", icon: "sparkles", color: "text-amber-400" },
+        { label: "Specials", type: "Special", icon: "star", color: "text-purple-400" }
+      ];
+
+      const breakdownContainer = document.getElementById("format-breakdown");
+      breakdownContainer.innerHTML = formats.map(f => {
+        const items = released.filter(p => p.type === f.type);
+        const done = items.filter(p => state.watchedIds.has(p.id)).length;
+        const barPct = items.length ? Math.round((done / items.length) * 100) : 0;
+        return `
+          <div class="bg-slate-900/80 border border-slate-800/90 rounded-xl p-3 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="${f.icon}" class="w-3.5 h-3.5 ${f.color}"></i>
+                ${f.label}
+              </span>
+              <span class="text-xs font-bold text-white">${done}/${items.length}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-300 rounded-full transition-all duration-300" style="width: ${barPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Badge styling helper by project format
+    function getTypeBadgeClasses(type) {
+      switch (type) {
+        case "Movie":
+          return "bg-rose-500/15 text-rose-300 border-rose-500/30";
+        case "Live-Action Series":
+          return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+        case "Animated Series":
+          return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+        case "Special":
+          return "bg-purple-500/15 text-purple-300 border-purple-500/30";
+        default:
+          return "bg-slate-800 text-slate-300 border-slate-700";
+      }
+    }
+
+    // Render project cards
+    function renderProjects() {
+      const grid = document.getElementById("projects-grid");
+      const emptyState = document.getElementById("empty-state");
+      const summary = document.getElementById("results-summary");
+      const filtered = getFilteredProjects();
+
+      summary.textContent = `Showing ${filtered.length} of ${MCU_PROJECTS.length} projects`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+
+      grid.innerHTML = filtered.map(project => {
+        const isWatched = state.watchedIds.has(project.id);
+        const isUpcoming = project.upcoming;
+
+        // Card border/background state
+        let cardClasses = "bg-marvel-card border-slate-800 hover:border-slate-700";
+        if (isUpcoming) {
+          cardClasses = "bg-slate-900/70 border-purple-500/30";
+        } else if (isWatched) {
+          cardClasses = "bg-emerald-950/15 border-emerald-500/35 hover:border-emerald-500/50";
+        }
+
+        return `
+          <article class="rounded-2xl border ${cardClasses} p-5 flex flex-col justify-between transition-all duration-200 shadow-md group">
+            <div>
+              <!-- Top Metadata Row -->
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700/80">
+                    ${project.phase}
+                  </span>
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md border ${getTypeBadgeClasses(project.type)}">
+                    ${project.type}
+                  </span>
+                  ${project.essential ? `
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30" title="Key plot setup for Avengers: Doomsday">
+                      ★ Key Setup
+                    </span>
+                  ` : ""}
+                </div>
+
+                <!-- Interactive Watch Toggle Button -->
+                ${isUpcoming ? `
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0">
+                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                    Upcoming
+                  </span>
+                ` : `
+                  <button
+                    onclick="toggleWatched('${project.id}')"
+                    aria-label="Toggle watched status for ${project.title}"
+                    class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border transition shrink-0 cursor-pointer ${
+                      isWatched
+                        ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm shadow-emerald-500/20 hover:bg-emerald-400"
+                        : "bg-slate-800/90 text-slate-200 border-slate-700 hover:bg-marvel-red hover:border-marvel-red hover:text-white"
+                    }"
+                  >
+                    <i data-lucide="${isWatched ? "check-circle-2" : "circle"}" class="w-4 h-4"></i>
+                    ${isWatched ? "Watched" : "Mark Watched"}
+                  </button>
+                `}
+              </div>
+
+              <!-- Title & Release Info -->
+              <h2 class="text-base sm:text-lg font-bold leading-snug ${isWatched ? "text-slate-200" : "text-white"} mb-1">
+                ${project.title}
+              </h2>
+              <div class="flex items-center gap-2 text-xs text-slate-400 mb-3">
+                <span>${project.releaseDate}</span>
+                <span>•</span>
+                <span>${project.duration}</span>
+              </div>
+
+              <!-- Synopsis ("What It's About") -->
+              <p class="text-xs sm:text-sm text-slate-300/90 leading-relaxed mb-4">
+                ${project.synopsis}
+              </p>
+            </div>
+
+            <!-- Footer Saga Connection Pill -->
+            <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+              <span class="text-slate-500">Saga Role:</span>
+              <span class="font-medium ${isUpcoming ? "text-purple-300" : "text-slate-300"}">
+                ${project.tag}
+              </span>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    // Update active visual states on filter buttons
+    function updateFilterUI() {
+      document.querySelectorAll(".status-tab").forEach(btn => {
+        const active = btn.dataset.status === state.statusFilter;
+        btn.className = active
+          ? "status-tab active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-marvel-red text-white shadow"
+          : "status-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition whitespace-nowrap text-slate-400 hover:text-white";
+      });
+
+      document.querySelectorAll(".phase-pill").forEach(btn => {
+        const active = btn.dataset.phase === state.phaseFilter;
+        btn.className = active
+          ? "phase-pill active px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-950"
+          : "phase-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-900/90 text-slate-400 hover:text-white border border-slate-800";
+      });
+
+      document.querySelectorAll(".type-pill").forEach(btn => {
+        const active = btn.dataset.type === state.typeFilter;
+        btn.className = active
+          ? "type-pill active px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-950"
+          : "type-pill px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap bg-slate-900/90 text-slate-400 hover:text-white border border-slate-800";
+      });
+    }
+
+    function resetFilters() {
+      state.statusFilter = "all";
+      state.phaseFilter = "all";
+      state.typeFilter = "all";
+      state.essentialOnly = false;
+      state.searchQuery = "";
+      document.getElementById("search-input").value = "";
+      document.getElementById("clear-search").classList.add("hidden");
+      document.getElementById("essential-only-toggle").checked = false;
+      render();
+    }
+
+    // Master Render
+    function render() {
+      updateDashboard();
+      updateFilterUI();
+      renderProjects();
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    }
+
+    // Toast notification helper
+    function showToast(message, type = "neutral") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+        info: "bg-purple-950/95 border-purple-500/50 text-purple-200",
+        neutral: "bg-slate-900/95 border-slate-700 text-slate-200"
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.neutral}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // Export JSON to clipboard using execCommand fallback
+    function exportProgress() {
+      const payload = JSON.stringify({
+        app: "MCU Post-Endgame Watch Tracker",
+        exportedAt: new Date().toISOString(),
+        watched: [...state.watchedIds]
+      }, null, 2);
+
+      const tempInput = document.createElement("textarea");
+      tempInput.value = payload;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand("copy");
+        showToast("Progress JSON copied to clipboard!", "success");
+      } catch (err) {
+        showToast("Could not copy automatically. Check console.", "info");
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    // Custom Modal Helpers (No window.confirm / window.prompt)
+    let modalConfirmCallback = null;
+
+    function openModal({ title, message, showTextarea = false, confirmText = "Confirm", onConfirm }) {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-message").textContent = message;
+      const textarea = document.getElementById("modal-textarea");
+      textarea.value = "";
+      if (showTextarea) {
+        textarea.classList.remove("hidden");
+      } else {
+        textarea.classList.add("hidden");
+      }
+      document.getElementById("modal-confirm").textContent = confirmText;
+      modalConfirmCallback = onConfirm;
+
+      const modal = document.getElementById("custom-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("custom-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      modalConfirmCallback = null;
+    }
+
+    function openImportModal() {
+      openModal({
+        title: "Import Watch Progress",
+        message: "Paste a previously exported JSON backup below to restore your watched list.",
+        showTextarea: true,
+        confirmText: "Import Data",
+        onConfirm: () => {
+          const raw = document.getElementById("modal-textarea").value.trim();
+          try {
+            const parsed = JSON.parse(raw);
+            const list = Array.isArray(parsed) ? parsed : parsed.watched;
+            if (!Array.isArray(list)) throw new Error("Invalid format");
+            const validIds = new Set(MCU_PROJECTS.filter(p => !p.upcoming).map(p => p.id));
+            state.watchedIds = new Set(list.filter(id => validIds.has(id)));
+            saveProgress();
+            render();
+            closeModal();
+            showToast(`Imported ${state.watchedIds.size} watched titles!`, "success");
+          } catch (err) {
+            showToast("Invalid JSON format. Please check your backup text.", "info");
+          }
+        }
+      });
+    }
+
+    function confirmReset() {
+      openModal({
+        title: "Reset All Progress?",
+        message: "This will clear all your watched checkmarks and reset your completion percentage to 0%. This cannot be undone.",
+        showTextarea: false,
+        confirmText: "Reset Everything",
+        onConfirm: () => {
+          state.watchedIds.clear();
+          saveProgress();
+          render();
+          closeModal();
+          showToast("All watch progress has been reset.", "neutral");
+        }
+      });
+    }
+
+    // Event Listeners Setup
+    document.addEventListener("DOMContentLoaded", () => {
+      loadProgress();
+
+      // Status tabs
+      document.querySelectorAll(".status-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.statusFilter = btn.dataset.status;
+          render();
+        });
+      });
+
+      // Phase pills
+      document.querySelectorAll(".phase-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.phaseFilter = btn.dataset.phase;
+          render();
+        });
+      });
+
+      // Type pills
+      document.querySelectorAll(".type-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.typeFilter = btn.dataset.type;
+          render();
+        });
+      });
+
+      // Doomsday Essentials toggle
+      document.getElementById("essential-only-toggle").addEventListener("change", (e) => {
+        state.essentialOnly = e.target.checked;
+        render();
+      });
+
+      // Search input
+      const searchInput = document.getElementById("search-input");
+      const clearSearchBtn = document.getElementById("clear-search");
+      searchInput.addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle("hidden", state.searchQuery === "");
+        render();
+      });
+
+      clearSearchBtn.addEventListener("click", () => {
+        state.searchQuery = "";
+        searchInput.value = "";
+        clearSearchBtn.classList.add("hidden");
+        render();
+      });
+
+      // Modal controls
+      document.getElementById("modal-cancel").addEventListener("click", closeModal);
+      document.getElementById("modal-close-x").addEventListener("click", closeModal);
+      document.getElementById("modal-confirm").addEventListener("click", () => {
+        if (modalConfirmCallback) modalConfirmCallback();
+      });
+
+      render();
+    });
+  </script>
+</body>
+</html>
