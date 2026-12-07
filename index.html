@@ -15,12 +15,13 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="MCU Post-Endgame Watch Tracker — Road to Doomsday" />
   <meta name="twitter:description" content="Track your watched & remaining MCU projects ahead of Avengers: Doomsday." />
-  <!-- Google analytics tracker added -->
+
+  <!-- Google Tag Manager & Google Analytics Tracker -->
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-MQ8QBCG2"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
   </script>
 
   <!-- Tailwind CSS -->
@@ -87,6 +88,9 @@
   </style>
 </head>
 <body class="bg-marvel-slate text-slate-100 font-sans antialiased min-h-screen selection:bg-marvel-red selection:text-white">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MQ8QBCG2"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <!-- Toast Notification Container (Replaces alert()) -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -1840,7 +1844,9 @@
       render();
     });
   </script>
+
+  <!-- GoatCounter Visitor Analytics -->
   <script data-goatcounter="https://ranaodoo.goatcounter.com/count"
-        async src="//gc.zgo.at/count.js"></script>
+          async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
